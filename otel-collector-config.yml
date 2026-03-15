@@ -1,0 +1,35 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+  resource:
+    attributes:
+      - key: service.name
+        value: spring-ai-demo
+        action: upsert
+      - key: deployment.environment
+        value: development
+        action: upsert
+
+exporters:
+  logging:
+    loglevel: warn
+  otlphttp/langfuse:
+    endpoint: http://langfuse:3000/api/public/otel
+    headers:
+      Authorization: Basic cGstbGYtMWVjZjY3NjQtNWM4Zi00YWYzLTg0MmMtMDc1NGE0ZTY4NjFhOnNrLWxmLTYxMDM2NTI1LTM3Y2ItNDk2OC1iMGM0LTA2YWU1OWNjOTQwMg==
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource, batch]
+      exporters: [logging, otlphttp/langfuse]

@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'spring-ai-demo'
+    metrics_path: '/actuator/prometheus'
+    scrape_interval: 10s
+    static_configs:
+      - targets: ['host.docker.internal:8088']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'spring_ai_.*|http_server_.*|resilience4j_.*|jvm_.*|system_.*|process_.*'
+        action: keep
