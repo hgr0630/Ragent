@@ -1,0 +1,183 @@
+spring:
+  application:
+    name: spring-ai-demo
+  # Redis 配置
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  # Kafka 配置
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+    consumer:
+      group-id: chat-memory-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+    listener:
+      concurrency: 2
+  ai:
+    # DeepSeek 对话 (OpenAI 兼容)
+    openai:
+      api-key: ${DEEPSEEK_API_KEY:your-deepseek-key-here}
+      base-url: https://api.deepseek.com
+      chat:
+        options:
+          model: deepseek-v4-flash
+          temperature: 0.7
+      # 百炼 Embedding (OpenAI 兼容)
+      embedding:
+        base-url: https://dashscope.aliyuncs.com/compatible-mode
+        api-key: ${BAILIAN_API_KEY:your-bailian-key-here}
+        options:
+          model: text-embedding-v3
+          dimensions: 1024
+    # Milvus 向量存储
+    vectorstore:
+      milvus:
+        client:
+          host: localhost
+          port: 19530
+        collection-name: vector_store
+        embedding-dimension: 1024
+        index-type: IVF_FLAT
+        metric-type: COSINE
+        initialize-schema: true
+    # MCP Server 配置
+    mcp:
+      server:
+        name: spring-ai-demo-mcp-server
+        version: 1.0.0
+        sse-message-endpoint: /mcp/messages
+
+# 百炼 Reranker 配置
+bailian:
+  rerank:
+    api-key: ${BAILIAN_API_KEY:your-bailian-key-here}
+    base-url: https://dashscope.aliyuncs.com/compatible-api/v1/reranks
+    model: qwen3-rerank
+
+# Agentic RAG 自反思检索配置
+agentic:
+  rag:
+    max-iterations: 3          # 最大检索优化轮次
+    relevance-threshold: 7     # 相关性阈值 (0-10)，≥此分停止迭代
+    top-k: 5                   # 每轮检索文档数
+    similarity-threshold: 0.5  # 向量检索最低相似度
+
+# Tavily 搜索配置
+tavily:
+  api-key: ${TAVILY_API_KEY:your-tavily-key-here}
+  base-url: https://api.tavily.com
+
+# 调试日志：查看 Spring AI 发往 DeepSeek 的完整请求体
+logging:
+  level:
+    org.springframework.ai: DEBUG
+    org.springframework.ai.openai.api: DEBUG
+    com.example.demo.controller: DEBUG
+    com.example.demo.service: DEBUG
+    com.example.demo.config: DEBUG
+
+# 对话记忆配置（Token 预算管理 + 摘要压缩）
+chat:
+  memory:
+    # ===== Token 预算管理（替代固定轮数窗口）=====
+    max-context-tokens: 6000          # 上下文总 Token 预算
+    compress-threshold: 0.8            # 占到 80% 时触发摘要压缩
+    compress-batch-rounds: 3           # 每次压缩最早的几轮对话
+    reserve-for-knowledge: 1500        # 预留给 RAG 知识库检索结果
+    reserve-for-response: 1000         # 预留给 AI 回复输出
+
+    # 摘要模型配置（用便宜模型做摘要）
+    summary:
+      model: deepseek-chat             # 摘要用 chat（质量比 flash 好）
+      max-summary-tokens: 300          # 单次摘要最大长度
+
+    # ===== 兼容旧配置 =====
+    window-size: 20                    # Redis 最大保留条数（放宽，由 Token 控制）
+    ttl-minutes: 30                    # 会话过期时间（分钟）
+
+    rag-threshold: 0.5                 # RAG 相似度阈值，低于此值走工具
+    vector:
+      collection-name: chat_memory  # 对话记忆向量存储的 Milvus collection
+      top-k: 5                      # 召回历史对话条数
+      similarity-threshold: 0.3     # 召回相似度阈值
+      buffer-size: 5                # 缓冲区轮次阈值，攒够 N 轮触发摘要+向量化
+      ttl-days: 30                  # 向量记忆保留天数
+      cleanup-cron: "0 0 3 * * ?"   # 定时清理过期数据的 cron 表达式
+
+server:
+  port: 8088
+
+# Actuator + 可观测性配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+  health:
+    redis:
+      enabled: true
+    kafka:
+      enabled: true
+  # OpenTelemetry 分布式追踪
+  tracing:
+    sampling:
+      probability: 1.0  # 生产环境改为 0.1（采样10%）
+  otlp:
+    tracing:
+      endpoint: http://localhost:4318/v1/traces
+      transport: http
+  # Prometheus 指标
+  metrics:
+    distribution:
+      percentiles-histogram:
+        "[http.server.requests]": true
+        "[spring.ai.chat.client]": true
+    tags:
+      application: ${spring.application.name}
+
+# Resilience4j 重试和熔断配置
+resilience4j:
+  retry:
+    instances:
+      rerankApi:
+        max-attempts: 3
+        wait-duration: 500ms
+        retry-exceptions:
+          - java.io.IOException
+          - org.springframework.web.client.ResourceAccessException
+      searchApi:
+        max-attempts: 2
+        wait-duration: 300ms
+        retry-exceptions:
+          - java.io.IOException
+          - java.net.ConnectException
+  circuitbreaker:
+    instances:
+      rerankApi:
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 5s
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 2
+      searchApi:
+        failure-rate-threshold: 50
+        slow-call-rate-threshold: 80
+        slow-call-duration-threshold: 10s
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 2
