@@ -1,0 +1,10 @@
+/* Element Plus 主题色覆写 */
+:root {
+  --el-color-primary: #c17f59;
+  --el-color-primary-light-3: #ca916e;
+  --el-color-primary-light-5: #d4a383;
+  --el-color-primary-light-7: #dfb59a;
+  --el-color-primary-light-8: #e5c0a8;
+  --el-color-primary-light-9: #eacbb8;
+  --el-color-primary-dark-2: #ae724e;
+}
