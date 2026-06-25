@@ -38,7 +38,6 @@
 | **Multi-Model Chat** | Unified chat interface supporting DeepSeek (generation) and Bailian/Qwen (embedding & rerank) |
 | **Agentic RAG** | Self-reflective retrieval with automatic query rewriting and iterative relevance optimization |
 | **Multi-Path Retrieval** | Dense (Milvus) + Sparse (BM25) hybrid retrieval with RRF fusion |
-| **GraphRAG** | Knowledge graph-based retrieval via Neo4j for relationship-aware context |
 | **Conversation Memory** | Token-budget-aware memory with automatic summarization and vector-based recall |
 | **Built-in Tools** | Calculator, weather query, and web search provided via MCP tool framework |
 | **RAG Evaluation** | Built-in evaluation framework with retrieval metrics (MRR, NDCG, Precision/Recall@K) and generation metrics (BLEU, ROUGE) |
@@ -57,7 +56,6 @@
 | **LLM Embedding** | Bailian/Qwen `text-embedding-v3` (1024 dims) |
 | **LLM Reranker** | Bailian `qwen3-rerank` |
 | **Vector Store** | Milvus 2.5 |
-| **Knowledge Graph** | Neo4j 5.15 |
 | **Cache & Session** | Redis 7 |
 | **Message Queue** | Kafka 3.8 (KRaft mode) |
 | **Resilience** | Resilience4j (Circuit Breaker + Retry) |
@@ -84,10 +82,10 @@
 │  └─────────────┴──────────────┴──────────────────────┘   │
 └───┬──────┬───────┬────────┬────────┬─────────────────────┘
     │      │       │        │        │
-┌───▼──┐ ┌─▼──┐ ┌─▼──┐ ┌──▼──┐ ┌──▼──────────┐
-│Milvus│ │Redis│ │Kafka│ │Neo4j│ │Observability │
-│Vector│ │Cache│ │Queue│ │Graph│ │OTel+LangFuse │
-└──────┘ └────┘ └────┘ └─────┘ └──────────────┘
+┌───▼──┐ ┌─▼──┐ ┌─▼──┐ ┌──▼──────────┐
+│Milvus│ │Redis│ │Kafka│ │Observability │
+│Vector│ │Cache│ │Queue│ │OTel+LangFuse │
+└──────┘ └────┘ └────┘ └──────────────┘
 ```
 
 ### RAG Pipeline
@@ -100,8 +98,7 @@ Query Rewriting
     │
     ▼
 Multi-Path Retrieval ──┬── Dense (Milvus vector search)
-                       ├── Sparse (BM25 keyword search)
-                       └── Graph (Neo4j knowledge graph)
+                       └── Sparse (BM25 keyword search)
     │
     ▼
 RRF Fusion (Reciprocal Rank Fusion)
@@ -142,7 +139,7 @@ cp .env.example .env
 docker compose up -d
 ```
 
-This launches all required services: Redis, Milvus (etcd + MinIO), Neo4j, Kafka, Prometheus, Grafana, LangFuse, and OpenTelemetry Collector.
+This launches all required services: Redis, Milvus (etcd + MinIO), Kafka, Prometheus, Grafana, LangFuse, and OpenTelemetry Collector.
 
 ### 3. Start Backend
 
@@ -172,7 +169,6 @@ Frontend is available at `http://localhost:5173`.
 | **Grafana** | http://localhost:3000 | admin / admin123 |
 | **LangFuse** | http://localhost:3100 | — |
 | **Prometheus** | http://localhost:9090 | — |
-| **Neo4j** | http://localhost:7474 | neo4j / graphrag123 |
 | **MinIO Console** | http://localhost:9001 | minioadmin / minioadmin |
 
 ---
